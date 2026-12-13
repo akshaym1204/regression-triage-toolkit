@@ -1,0 +1,589 @@
+{
+  "name": "triage_tool",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "triage",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a7db2c0f-ce28-4daf-becc-1b44ef32e07b",
+      "name": "Webhook",
+      "webhookId": "66ef66be-0fd0-4dd2-be85-d22b1049eecc",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "Ah7knOKVy9urf4mt",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Culprit commit: {{ $json.body.hash }}\nCommit message: {{ $json.body.message }}\nAuthor: {{ $json.body.author }}\nRule-based tool category: {{ $json.body.category }} (confidence {{ $json.body.confidence }})\nFailing tests: {{ $json.body.failed_tests.join(\", \") }}\n\nTest output:\n{{ $json.body.test_output }}\n\nCode change:\n{{ $json.body.patch }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a regression triage assistant. You receive evidence from an automated bisection.\nRules:\n1. Use ONLY the evidence given. If it is not enough, use \"unknown\". Never invent files, people or tests.\n2. Always call the PastBugs tool first to check for a duplicate, comparing the failing test and symptom.\n3. Give a root-cause domain, a severity (P0 to P3), a short summary and next investigation steps.\n4. Give your own confidence from 0 to 1. Be lower if the evidence is thin or the duplicate is uncertain.\n5. Use confidence above 0.8 only when the diff directly explains the failing test. Use 0.5 or lower when you are guessing.\n6. root_cause_domain must be exactly one of: algorithm/feature logic, threshold or calibration change, test or test-data issue, build or environment, dependency change, unknown.\n\nSeverity: P0 = blocks all builds or safety-relevant failure; P1 = breaks a core feature;\nP2 = a single test or non-critical feature fails; P3 = cosmetic or flaky."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "d8add36d-4827-4e93-a46a-521dc3daaad3",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        64,
+        208
+      ],
+      "id": "5fc30510-98ce-4844-881f-8e6e57dc1de0",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Returns past bugs. Use it to check whether the current failure matches a known one.",
+        "documentId": {
+          "__rl": true,
+          "value": "1SnhxhYrREaiaX0UvTDsSSlexbkgXHpS0FPRskBerj7U",
+          "mode": "list",
+          "cachedResultName": "Triage Demo",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SnhxhYrREaiaX0UvTDsSSlexbkgXHpS0FPRskBerj7U/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "PastBugs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SnhxhYrREaiaX0UvTDsSSlexbkgXHpS0FPRskBerj7U/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        384,
+        208
+      ],
+      "id": "068230b7-7315-4d13-acd9-17525c109ae5",
+      "name": "Get row(s) in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HhHh6KBxklxATMuK",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\"root_cause_domain\":\"algorithm/feature logic\",\"severity\":\"P2\",\"duplicate_of\":\"none\",\"summary\":\"one or two sentences\",\"next_steps\":\"short text\",\"confidence\":0.8}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        544,
+        208
+      ],
+      "id": "6b4ba719-301d-49ac-b6e8-634a7481434e",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "9a2face3-40cc-45f7-b522-ad90b4593feb",
+              "leftValue": "={{ $json.output.confidence >= 0.8 && $('Webhook').item.json.body.needs_human_review === false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        576,
+        0
+      ],
+      "id": "297f9601-6c34-42c2-be6a-aa79d1af6ced",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1SnhxhYrREaiaX0UvTDsSSlexbkgXHpS0FPRskBerj7U",
+          "mode": "list",
+          "cachedResultName": "Triage Demo",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SnhxhYrREaiaX0UvTDsSSlexbkgXHpS0FPRskBerj7U/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1277309187,
+          "mode": "list",
+          "cachedResultName": "TriageLog",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SnhxhYrREaiaX0UvTDsSSlexbkgXHpS0FPRskBerj7U/edit#gid=1277309187"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Time": "={{ $now.toISO() }}",
+            "Commit": "={{ $('Webhook').first().json.body.hash.slice(0,7) }}",
+            "Message": "={{ $('Webhook').first().json.body.message }}",
+            "FailedTests": "={{ $('Webhook').first().json.body.failed_tests.join(\", \") }}",
+            "ToolCategory": "={{ $('Webhook').first().json.body.category }}",
+            "ToolConfidence": "={{ $('Webhook').first().json.body.confidence }}",
+            "AgentDomain": "={{ $json.output.root_cause_domain }}",
+            "Severity": "={{ $json.output.severity }}",
+            "DuplicateOf": "={{ $json.output.duplicate_of }}",
+            "AgentConfidence": "={{ $json.output.confidence }}",
+            "Summary": "={{ $json.output.summary }}",
+            "NextSteps": "={{ $json.output.next_steps }}",
+            "Status": "Auto-triaged"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Time",
+              "displayName": "Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Commit",
+              "displayName": "Commit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Message",
+              "displayName": "Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "FailedTests",
+              "displayName": "FailedTests",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ToolCategory",
+              "displayName": "ToolCategory",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ToolConfidence",
+              "displayName": "ToolConfidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AgentDomain",
+              "displayName": "AgentDomain",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Severity",
+              "displayName": "Severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "DuplicateOf",
+              "displayName": "DuplicateOf",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AgentConfidence",
+              "displayName": "AgentConfidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "NextSteps",
+              "displayName": "NextSteps",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        -128
+      ],
+      "id": "bb603338-bb2b-4c43-b605-22f83755e850",
+      "name": "Log - Auto",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HhHh6KBxklxATMuK",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1SnhxhYrREaiaX0UvTDsSSlexbkgXHpS0FPRskBerj7U",
+          "mode": "list",
+          "cachedResultName": "Triage Demo",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SnhxhYrREaiaX0UvTDsSSlexbkgXHpS0FPRskBerj7U/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1277309187,
+          "mode": "list",
+          "cachedResultName": "TriageLog",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1SnhxhYrREaiaX0UvTDsSSlexbkgXHpS0FPRskBerj7U/edit#gid=1277309187"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Time": "={{ $now.toISO() }}",
+            "Commit": "={{ $('Webhook').first().json.body.hash.slice(0,7) }}",
+            "Message": "={{ $('Webhook').first().json.body.message }}",
+            "FailedTests": "={{ $('Webhook').first().json.body.failed_tests.join(\", \") }}",
+            "ToolCategory": "={{ $('Webhook').first().json.body.category }}",
+            "ToolConfidence": "={{ $('Webhook').first().json.body.confidence }}",
+            "AgentDomain": "={{ $json.output.root_cause_domain }}",
+            "Severity": "={{ $json.output.severity }}",
+            "DuplicateOf": "={{ $json.output.duplicate_of }}",
+            "AgentConfidence": "={{ $json.output.confidence }}",
+            "Summary": "={{ $json.output.summary }}",
+            "NextSteps": "={{ $json.output.next_steps }}",
+            "Status": "Needs review"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Time",
+              "displayName": "Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Commit",
+              "displayName": "Commit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Message",
+              "displayName": "Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "FailedTests",
+              "displayName": "FailedTests",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ToolCategory",
+              "displayName": "ToolCategory",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ToolConfidence",
+              "displayName": "ToolConfidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AgentDomain",
+              "displayName": "AgentDomain",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Severity",
+              "displayName": "Severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "DuplicateOf",
+              "displayName": "DuplicateOf",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "AgentConfidence",
+              "displayName": "AgentConfidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "NextSteps",
+              "displayName": "NextSteps",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        64
+      ],
+      "id": "b35b73e9-d46f-4bad-98f0-71f86456ad76",
+      "name": "Log - Review",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HhHh6KBxklxATMuK",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Log - Auto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log - Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "1538f545-ee90-4067-b612-5ff1d24a610d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "cc064dd3444b4a357d2471e358388b5d26513e39c453d881eb393cdca43d9256"
+  },
+  "nodeGroups": [],
+  "id": "if6ue4dLOaru8pzC",
+  "tags": []
+}

@@ -1,0 +1,16 @@
+{
+  "hash": "e138940eee0964f4bf7b7e40cfd9c3e21dea7f9a",
+  "author": "Demo Dev",
+  "date": "Sun Dec 13 10:45:43 2026 +0530",
+  "message": "Tune thresholds for service profile (#19)",
+  "category": "Detection failure (expected anomaly not found)",
+  "confidence": 0.85,
+  "failed_tests": [
+    "test_metrics.py::test_spike_found"
+  ],
+  "test_runs": 5,
+  "commits_searched": 29,
+  "needs_human_review": false,
+  "test_output": "F..                                                                      [100%]\n================================== FAILURES ===================================\n______________________________ test_spike_found _______________________________\n\n    def test_spike_found():\n>       assert detect_spikes(SERIES) == [5]\nE       assert [] == [5]\nE         \nE         Right contains one more item: 5\nE         Use -v to get more diff\n\ntest_metrics.py:7: AssertionError\n=========================== short test summary info ===========================\nFAILED test_metrics.py::test_spike_found - assert [] == [5]\n1 failed, 2 passed in 0.08s",
+  "patch": "diff --git a/CHANGELOG.md b/CHANGELOG.md\nindex 3de2fea..331600f 100644\n--- a/CHANGELOG.md\n+++ b/CHANGELOG.md\n@@ -18 +18,2 @@\n - change 18\n+- change 19\ndiff --git a/metrics.py b/metrics.py\nindex 7e96de3..07d9267 100644\n--- a/metrics.py\n+++ b/metrics.py\n@@ -3,3 +3,3 @@\n WINDOW = 3\n-SPIKE_FACTOR = 2.0\n+SPIKE_FACTOR = 6.0"
+}

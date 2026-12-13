@@ -1,0 +1,8 @@
+demo_repo/
+triage_report.md
+result.json
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+.venv/
