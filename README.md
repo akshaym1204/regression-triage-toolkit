@@ -26,10 +26,10 @@ bisect_triage.py                              Webhook (secret header)
                                                /                    \
                                      Log: Auto-triaged        Log: Needs review
                                           (Google Sheets "TriageLog")
-
-![n8n workflow canvas](docs/n8n_wf_ss.png)
-
 ```
+
+[`n8n workflow canvas`](docs/n8n_wf_ss.png)
+
 
 **Why two confidence signals?** An LLM's self-reported confidence is not calibrated. A case is auto-logged only when both the LLM and the deterministic rules agree; everything else goes to a human.
 
